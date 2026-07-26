@@ -192,13 +192,15 @@ run_energy_pca_analysis <- function(target_year = 2022, output_dir = "results", 
     ) %>%
       layout(
         title = paste("3D PCA loadings for", target_year),
+        showlegend = TRUE,
+        legend = list(title = list(text = "PC color")),
         scene = list(
           xaxis = list(title = "PC1"),
           yaxis = list(title = "PC2"),
           zaxis = list(title = "PC3")
         )
       )
-    htmlwidgets::saveWidget(loading_plot_3d, file = loading_plot_path, selfcontained = TRUE)
+    htmlwidgets::saveWidget(loading_plot_3d, file = loading_plot_path, selfcontained = FALSE, libdir = file.path(output_dir, "plotly-lib"))
     message("Saved 3D PCA loadings plot to: ", loading_plot_path)
   }
 

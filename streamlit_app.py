@@ -11,6 +11,26 @@ ROOT = Path(__file__).resolve().parent
 RESULTS_DIR = ROOT / "results"
 SCRIPT_PATH = ROOT / "scripts" / "energy_pca_map.R"
 
+
+def group_variables(variables):
+    grouped = {
+        "Per capita / share": [],
+        "Absolute values": [],
+        "Other": [],
+    }
+
+    for name in variables:
+        lower = name.lower()
+        if any(token in lower for token in ["per_capita", "share", "ratio", "change_pct", "change_twh"]):
+            grouped["Per capita / share"].append(name)
+        elif any(token in lower for token in ["consumption", "production", "electricity", "demand", "imports", "emissions", "gdp", "population", "primary_energy"]):
+            grouped["Absolute values"].append(name)
+        else:
+            grouped["Other"].append(name)
+
+    return grouped
+
+
 st.set_page_config(page_title="Energy PCA Explorer", page_icon="🌍", layout="wide")
 
 st.title("Energy PCA Explorer")
@@ -36,12 +56,20 @@ available_variables = sorted(numeric_columns)
 with st.sidebar:
     st.header("PCA settings")
     year = st.selectbox("Year", options=sorted(pd.unique(energy["year"])), index=sorted(pd.unique(energy["year"])).index(2022) if 2022 in pd.unique(energy["year"]) else 0)
-    selected_variables = st.multiselect(
-        "Variables to include in PCA",
-        options=available_variables,
-        default=[v for v in ["coal_consumption", "oil_consumption", "gas_consumption"] if v in available_variables],
-        help="Choose at least 3 variables."
-    )
+
+    grouped_variables = group_variables(available_variables)
+    selected_variables = []
+    for group_name, vars_in_group in grouped_variables.items():
+        if not vars_in_group:
+            continue
+        selected_in_group = st.multiselect(
+            f"{group_name}",
+            options=vars_in_group,
+            default=[v for v in ["coal_consumption", "oil_consumption", "gas_consumption"] if v in vars_in_group],
+            help="Choose variables from this group."
+        )
+        selected_variables.extend(selected_in_group)
+
     run_button = st.button("Run PCA", type="primary")
 
 if len(selected_variables) < 3:
