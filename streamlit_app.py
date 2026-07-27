@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 RESULTS_DIR = ROOT / "results"
 SCRIPT_PATH = ROOT / "scripts" / "energy_pca_map.R"
 PLOT_LOADINGS_SCRIPT = ROOT / "scripts" / "plot_loadings.py"
+RAW_DATA_URL = "https://raw.githubusercontent.com/owid/energy-data/master/owid-energy-data.csv"
 
 
 def group_variables(variables):
@@ -67,13 +68,33 @@ if not PLOT_LOADINGS_SCRIPT.exists():
 if not RESULTS_DIR.exists():
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
-# Discover available variables from the cached CSV if it exists; otherwise, run the R script once to generate it.
 DATA_PATH = RESULTS_DIR / "owid-energy-data.csv"
+
+
+def rscript_available():
+    try:
+        completed = subprocess.run(["Rscript", "--version"], capture_output=True, text=True)
+        return completed.returncode == 0
+    except FileNotFoundError:
+        return False
+
 if not DATA_PATH.exists():
     st.info("Downloading the OWID energy dataset and preparing the variable list...")
-    subprocess.run(["Rscript", str(SCRIPT_PATH), "2022", str(RESULTS_DIR)], check=True, capture_output=True, text=True)
+    try:
+        energy = pd.read_csv(RAW_DATA_URL)
+        energy.to_csv(DATA_PATH, index=False)
+    except Exception as e:
+        st.warning("Cannot download the OWID dataset automatically.")
+        st.write(
+            "The app needs `results/owid-energy-data.csv` to build the variable list. "
+            "If R is unavailable in the deployed environment, precompute the dataset locally or via GitHub Actions."
+        )
+        st.write(f"Error details: {e}")
+        st.stop()
+else:
+    energy = pd.read_csv(DATA_PATH)
 
-energy = pd.read_csv(DATA_PATH)
+R_AVAILABLE = rscript_available()
 numeric_columns = [c for c in energy.columns if pd.api.types.is_numeric_dtype(energy[c]) and c != "year"]
 available_variables = sorted(numeric_columns)
 
@@ -130,6 +151,13 @@ st.markdown(
 )
 
 if run_button:
+    if not R_AVAILABLE:
+        st.error("Rscript was not found in the deployed environment.")
+        st.warning(
+            "The PCA engine requires R at runtime. If you are deploying on Streamlit Cloud, either enable R support in the environment or use GitHub Actions to precompute results."
+        )
+        st.stop()
+
     st.info("Running the R PCA workflow...")
     command = ["Rscript", str(SCRIPT_PATH), str(year), str(RESULTS_DIR), ",".join(selected_variables)]
     completed = subprocess.run(command, capture_output=True, text=True)

@@ -25,7 +25,7 @@ jobs:
 
       - name: Install R packages
         run: |
-          Rscript -e 'packages <- c("ggplot2","gridExtra","dplyr","readr","sf","sp","rnaturalearth","rnaturalearthdata","rgdal","rgeos","tidyr","scales"); installed <- rownames(installed.packages()); for(p in packages) if(!p %in% installed) install.packages(p, repos="https://cloud.r-project.org")'
+          Rscript -e 'packages <- c("ggplot2","gridExtra","dplyr","readr","tidyr","stringr","scales","maps","plotly"); installed <- rownames(installed.packages()); for(p in packages) if(!p %in% installed) install.packages(p, repos="https://cloud.r-project.org")'
 
       - name: Run PCA and generate assets
         run: |
