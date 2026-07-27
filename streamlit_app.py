@@ -42,6 +42,17 @@ st.set_page_config(page_title="Energy PCA Explorer", page_icon="🌍", layout="w
 
 st.title("Energy PCA Explorer")
 st.write("Select variables from the OWID energy dataset, run a PCA, and visualize the RGB map and 3D loadings.")
+st.markdown(
+    """
+    <div style='border-radius: 18px; padding: 18px; background: linear-gradient(135deg, #eef6ff 0%, #ffffff 100%); border: 1px solid #c8dcff; box-shadow: 0 8px 24px rgba(0,0,0,0.04);'>
+      <strong>How it works:</strong> choose at least 3 variables and a year, then generate the PCA. The map shows PC1=red, PC2=green, PC3=blue, and the 3D loading chart reveals variable contributions.
+      <br><br>
+      <small>Data source: Our World in Data energy dataset. Fetched from <a href='https://raw.githubusercontent.com/owid/energy-data/master/owid-energy-data.csv' target='_blank'>raw GitHub CSV</a> and the GitHub repo at <a href='https://github.com/owid/energy-data' target='_blank'>github.com/owid/energy-data</a>. Country shapes are provided by R's <code>maps</code> package.</small>
+      <br><small>Learn more at <a href='https://ourworldindata.org/energy' target='_blank'>ourworldindata.org/energy</a>.</small>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 if not SCRIPT_PATH.exists():
     st.error("The R script was not found.")
@@ -66,7 +77,18 @@ available_variables = sorted(numeric_columns)
 
 with st.sidebar:
     st.header("PCA settings")
-    year = st.selectbox("Year", options=sorted(pd.unique(energy["year"])), index=sorted(pd.unique(energy["year"])).index(2022) if 2022 in pd.unique(energy["year"]) else 0)
+    theme_mode = st.selectbox(
+        "Theme",
+        options=["Light", "Dark"],
+        index=0,
+        help="Switch between light and dark display styles."
+    )
+    year = st.selectbox(
+        "Year",
+        options=sorted(pd.unique(energy["year"])),
+        index=sorted(pd.unique(energy["year"])).index(2022) if 2022 in pd.unique(energy["year"]) else 0,
+        help="Select a year to analyze from the OWID energy dataset."
+    )
 
     grouped_variables = group_variables(available_variables)
     selected_variables = []
@@ -81,11 +103,53 @@ with st.sidebar:
         )
         selected_variables.extend(selected_in_group)
 
+    st.markdown("---")
+    st.write(f"**Variables selected:** {len(selected_variables)}")
+    st.write(f"**Total numeric fields:** {len(available_variables)}")
+    if len(selected_variables) > 0:
+        st.caption(
+            "Selected variables will be used for the PCA and affect both the map colors and the loading plot."
+        )
+    st.markdown("---")
     run_button = st.button("Run PCA", type="primary")
 
 if len(selected_variables) < 3:
     st.warning("Please select at least 3 variables before running the PCA.")
     st.stop()
+
+if theme_mode == "Dark":
+    st.markdown(
+        """
+        <style>
+        .stApp, .css-18e3th9, section.main, .block-container {
+            background-color: #0b1524 !important;
+            color: #e9effa !important;
+        }
+        .css-1v3fvcr, .css-1adrfps {background: #11203a !important;}
+        .stButton button {background-color: #375a93 !important; color: #fff !important;}
+        .stDownloadButton button {background-color: #375a93 !important; color: #fff !important;}
+        .css-1d391kg, .css-1avcm0n {background-color: #11203a !important;}
+        a, a:link, a:visited {color: #7ec4ff !important;}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+else:
+    st.markdown(
+        """
+        <style>
+        .stApp, .css-18e3th9, section.main, .block-container {
+            background-color: #f7fbff !important;
+            color: #0f172a !important;
+        }
+        .css-1v3fvcr, .css-1adrfps {background: #ffffff !important;}
+        .stButton button {background-color: #3366cc !important; color: #fff !important;}
+        .stDownloadButton button {background-color: #3366cc !important; color: #fff !important;}
+        a, a:link, a:visited {color: #1d4ed8 !important;}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 if run_button:
     st.info("Running the R PCA workflow...")
@@ -106,7 +170,20 @@ loadings_html_path = RESULTS_DIR / f"energy_pca_loadings_{year}.html"
 
 if map_path.exists():
     st.subheader("RGB map")
+    st.markdown(
+        "<div style='border-radius: 16px; padding: 14px; background: #ffffff; box-shadow: 0 16px 40px rgba(15, 50, 80, 0.06);'>",
+        unsafe_allow_html=True,
+    )
     st.image(str(map_path), use_container_width=True)
+    st.markdown("*Map countries are colored by the first three principal components scaled to red, green, and blue.*")
+    map_bytes = map_path.read_bytes()
+    st.download_button(
+        "Download map PNG",
+        data=map_bytes,
+        file_name=f"energy_pca_map_{year}.png",
+        mime="image/png",
+    )
+    st.markdown("</div>", unsafe_allow_html=True)
 else:
     st.warning("Map image not found yet.")
 
@@ -212,16 +289,52 @@ if loadings_csv_path.exists():
         )
         fig.update_layout(
             title="3D PCA loadings",
+            title_font=dict(size=22, family="Arial"),
             scene=dict(
-                xaxis=dict(title=dict(text="PC1", font=dict(color="red")), tickfont=dict(color="red")),
-                yaxis=dict(title=dict(text="PC2", font=dict(color="green")), tickfont=dict(color="green")),
-                zaxis=dict(title=dict(text="PC3", font=dict(color="blue")), tickfont=dict(color="blue")),
+                xaxis=dict(title=dict(text="PC1", font=dict(color="red", size=14)), tickfont=dict(color="red")),
+                yaxis=dict(title=dict(text="PC2", font=dict(color="green", size=14)), tickfont=dict(color="green")),
+                zaxis=dict(title=dict(text="PC3", font=dict(color="blue", size=14)), tickfont=dict(color="blue")),
+                xaxis_tickfont=dict(color="#444444"),
+                yaxis_tickfont=dict(color="#444444"),
+                zaxis_tickfont=dict(color="#444444"),
+                bgcolor="#f8fbff",
             ),
-            margin=dict(l=0, r=0, b=0, t=40),
+            paper_bgcolor="#f9fbff",
+            plot_bgcolor="#f9fbff",
+            margin=dict(l=10, r=10, b=10, t=60),
             showlegend=False,
         )
+        loadings_html = fig.to_html(full_html=True, include_plotlyjs="cdn")
+        loadings_html_path.write_text(loadings_html, encoding="utf-8")
+        st.markdown(
+            "<div style='border-radius: 16px; padding: 14px; background: #ffffff; box-shadow: 0 16px 40px rgba(15, 50, 80, 0.06);'>",
+            unsafe_allow_html=True,
+        )
         st.plotly_chart(fig, width="stretch", height=720)
+        col1, col2 = st.columns([3, 1])
+        with col1:
+            st.markdown("**3D loadings output**")
+            st.write("Download the interactive HTML version of the loadings plot for offline viewing.")
+        with col2:
+            st.download_button(
+                "Download loadings HTML",
+                data=loadings_html,
+                file_name=f"energy_pca_loadings_{year}.html",
+                mime="text/html",
+                key=f"download_loadings_{year}",
+            )
+        st.markdown("</div>", unsafe_allow_html=True)
     else:
         st.warning("Plotly is not available in the Python environment.")
 else:
     st.warning("3D loadings output not found yet.")
+
+st.markdown(
+    """
+    <div style='margin-top:32px; padding:18px; border-top:1px solid rgba(100,100,120,0.14); color:#667085;'>
+      <strong>Data sources:</strong> OWID energy dataset from <a href='https://github.com/owid/energy-data' target='_blank'>github.com/owid/energy-data</a> and raw CSV from <a href='https://raw.githubusercontent.com/owid/energy-data/master/owid-energy-data.csv' target='_blank'>raw.githubusercontent.com/owid/energy-data</a>.
+      <br>Country boundaries are rendered using R's <code>maps</code> package. Learn more at <a href='https://ourworldindata.org/energy' target='_blank'>ourworldindata.org/energy</a>.
+    </div>
+    """,
+    unsafe_allow_html=True,
+)

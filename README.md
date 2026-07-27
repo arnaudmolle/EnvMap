@@ -11,13 +11,19 @@ This project builds a simple RGB map from the Our World in Data energy dataset b
 
 ## Data source
 
-The script uses the public OWID energy dataset from:
+This project downloads the public OWID energy dataset from the official GitHub repository:
 
 - https://github.com/owid/energy-data
 
-The data is downloaded directly from the repository CSV:
+The CSV file is fetched directly from GitHub raw content:
 
 - https://raw.githubusercontent.com/owid/energy-data/master/owid-energy-data.csv
+
+The dataset is maintained by Our World in Data, which publishes the energy research portal here:
+
+- https://ourworldindata.org/energy
+
+Country boundary data for the map is drawn from the R `maps` package.
 
 ## What the script does
 

@@ -222,19 +222,28 @@ run_energy_pca_analysis <- function(target_year = 2022, output_dir = "results", 
   if (create_plots) {
     map_path <- file.path(output_dir, paste0("energy_pca_map_", target_year, ".png"))
     map_plot <- ggplot(map_plot_data, aes(long, lat, group = group, fill = fill)) +
-      geom_polygon(color = "#7a7a7a", linewidth = 0.12) +
-      coord_quickmap() +
-      theme_void() +
+      geom_polygon(color = "#f0f0f0", linewidth = 0.18) +
+      coord_quickmap(expand = FALSE) +
+      theme_minimal() +
       theme(
-        plot.background = element_rect(fill = "white", color = "white"),
-        panel.background = element_rect(fill = "white", color = "white")
+        plot.background = element_rect(fill = "#f4f8ff", color = NA),
+        panel.background = element_rect(fill = "#f4f8ff", color = NA),
+        panel.grid = element_blank(),
+        axis.text = element_blank(),
+        axis.title = element_blank(),
+        axis.ticks = element_blank(),
+        legend.position = "none",
+        plot.title = element_text(size = 24, face = "bold", color = "#1f3550"),
+        plot.subtitle = element_text(size = 14, color = "#4f5d76", margin = margin(b = 10)),
+        plot.caption = element_text(size = 10, color = "#6e7d95", margin = margin(t = 12))
       ) +
       scale_fill_identity() +
       labs(
         title = paste("PCA-based RGB map for", target_year),
-        subtitle = "First three principal components converted to red, green and blue"
+        subtitle = "First three principal components converted to red, green and blue",
+        caption = "Gray countries indicate missing data or unavailable ISO match."
       )
-    ggsave(map_path, map_plot, width = 14, height = 8, dpi = 180)
+    ggsave(map_path, map_plot, width = 14, height = 8, dpi = 220)
     message("Saved PCA map plot to: ", map_path)
   }
 
