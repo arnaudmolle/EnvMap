@@ -287,6 +287,10 @@ run_energy_pca_analysis <- function(target_year = 2022, output_dir = "results", 
     ))
   }
 
+  if (file.exists("Rplots.pdf")) {
+    file.remove("Rplots.pdf")
+  }
+
   message("Finished. The first three principal components were translated into RGB colors for each country.")
   invisible(NULL)
 }

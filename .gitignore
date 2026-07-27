@@ -1,4 +1,4 @@
 results/
 *.RData
 .Rhistory
-.pdf
+*.pdf

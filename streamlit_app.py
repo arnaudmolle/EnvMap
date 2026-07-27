@@ -10,8 +10,10 @@ import streamlit as st
 
 try:
     import plotly.graph_objects as go
+    import plotly.io as pio
 except ImportError:
     go = None
+    pio = None
 
 ROOT = Path(__file__).resolve().parent
 RESULTS_DIR = ROOT / "results"
@@ -143,6 +145,7 @@ if run_button:
 map_path = RESULTS_DIR / f"energy_pca_map_{year}.png"
 loadings_csv_path = RESULTS_DIR / f"energy_pca_loadings_{year}.csv"
 loadings_html_path = RESULTS_DIR / f"energy_pca_loadings_{year}.html"
+loadings_png_path = RESULTS_DIR / f"energy_pca_loadings_{year}.png"
 explained_variance_csv_path = RESULTS_DIR / f"energy_pca_explained_variance_{year}.csv"
 
 if map_path.exists():
@@ -276,6 +279,7 @@ if loadings_csv_path.exists():
                     mode="markers+text",
                     text=loadings_df["variable_label"],
                     textposition="top center",
+                    textfont=dict(color="black", size=10),
                     marker=dict(size=6, color=point_colors, line=dict(width=1, color="#222222")),
                     hovertemplate="<b>%{text}</b><br>PC1: %{x}<br>PC2: %{y}<br>PC3: %{z}<extra></extra>"
                 )
@@ -308,11 +312,25 @@ if loadings_csv_path.exists():
         )
         loadings_html = fig.to_html(full_html=True, include_plotlyjs="cdn")
         loadings_html_path.write_text(loadings_html, encoding="utf-8")
+
+        loadings_image = None
+        if pio is not None:
+            try:
+                loadings_image = fig.to_image(format="png", width=1000, height=700)
+                loadings_png_path.write_bytes(loadings_image)
+            except Exception:
+                loadings_image = None
+
         st.markdown(
             "<div style='border-radius: 16px; padding: 14px; background: #ffffff; box-shadow: 0 16px 40px rgba(15, 50, 80, 0.06);'>",
             unsafe_allow_html=True,
         )
-        st.plotly_chart(fig, width="stretch", height=720)
+        if loadings_image is not None:
+            st.image(loadings_image, use_column_width=True)
+            st.info("Interactive WebGL may not be supported in your browser; use the downloaded HTML for the full rotation experience.")
+        else:
+            st.plotly_chart(fig, width="stretch", height=720)
+
         col1, col2 = st.columns([3, 1])
         with col1:
             st.markdown("**3D loadings output**")
