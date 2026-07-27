@@ -21,7 +21,7 @@ jobs:
       - name: Install system libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libssl-dev libxml2-dev libcurl4-openssl-dev libfontconfig1-dev libfreetype6-dev libpng-dev libjpeg-dev
+          sudo apt-get install -y r-base-core build-essential gfortran libblas-dev liblapack-dev libssl-dev libxml2-dev libcurl4-openssl-dev libfontconfig1-dev libfreetype6-dev libpng-dev libjpeg-dev libicu-dev
 
       - name: Install R packages
         run: |

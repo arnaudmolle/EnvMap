@@ -3,7 +3,6 @@ build-essential
 gfortran
 libblas-dev
 liblapack-dev
-libatlas-base-dev
 libssl-dev
 libxml2-dev
 libcurl4-openssl-dev

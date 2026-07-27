@@ -38,7 +38,7 @@ You can replicate the CI steps locally with Docker (optional), or simply run:
 ```bash
 # Install R and needed system libs locally (Ubuntu/Debian)
 sudo apt-get update
-sudo apt-get install -y r-base r-base-dev libssl-dev libxml2-dev libcurl4-openssl-dev libfontconfig1-dev libfreetype6-dev libpng-dev libjpeg-dev
+sudo apt-get install -y r-base r-base-dev libssl-dev libxml2-dev libcurl4-openssl-dev libfontconfig1-dev libfreetype6-dev libpng-dev libjpeg-dev libblas-dev liblapack-dev libicu-dev
 
 # Run the script
 Rscript scripts/energy_pca_map.R
