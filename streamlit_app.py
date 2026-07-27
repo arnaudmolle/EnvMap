@@ -76,13 +76,9 @@ numeric_columns = [c for c in energy.columns if pd.api.types.is_numeric_dtype(en
 available_variables = sorted(numeric_columns)
 
 with st.sidebar:
+    run_button = st.button("Run PCA", type="primary")
+    st.markdown("<div style='height: 8px'></div>", unsafe_allow_html=True)
     st.header("PCA settings")
-    theme_mode = st.selectbox(
-        "Theme",
-        options=["Light", "Dark"],
-        index=0,
-        help="Switch between light and dark display styles."
-    )
     year = st.selectbox(
         "Year",
         options=sorted(pd.unique(energy["year"])),
@@ -111,45 +107,25 @@ with st.sidebar:
             "Selected variables will be used for the PCA and affect both the map colors and the loading plot."
         )
     st.markdown("---")
-    run_button = st.button("Run PCA", type="primary")
 
 if len(selected_variables) < 3:
     st.warning("Please select at least 3 variables before running the PCA.")
     st.stop()
 
-if theme_mode == "Dark":
-    st.markdown(
-        """
-        <style>
-        .stApp, .css-18e3th9, section.main, .block-container {
-            background-color: #0b1524 !important;
-            color: #e9effa !important;
-        }
-        .css-1v3fvcr, .css-1adrfps {background: #11203a !important;}
-        .stButton button {background-color: #375a93 !important; color: #fff !important;}
-        .stDownloadButton button {background-color: #375a93 !important; color: #fff !important;}
-        .css-1d391kg, .css-1avcm0n {background-color: #11203a !important;}
-        a, a:link, a:visited {color: #7ec4ff !important;}
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
-else:
-    st.markdown(
-        """
-        <style>
-        .stApp, .css-18e3th9, section.main, .block-container {
-            background-color: #f7fbff !important;
-            color: #0f172a !important;
-        }
-        .css-1v3fvcr, .css-1adrfps {background: #ffffff !important;}
-        .stButton button {background-color: #3366cc !important; color: #fff !important;}
-        .stDownloadButton button {background-color: #3366cc !important; color: #fff !important;}
-        a, a:link, a:visited {color: #1d4ed8 !important;}
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+st.markdown(
+    """
+    <style>
+    .stApp, .css-18e3th9, section.main, .block-container {
+        background-color: #f7fbff !important;
+        color: #0f172a !important;
+    }
+    .css-1v3fvcr, .css-1adrfps {background: #ffffff !important;}
+    .stButton button, .stDownloadButton button {background-color: #3366cc !important; color: #fff !important; font-size: 1.1rem; padding: 0.95rem 0.95rem;}
+    a, a:link, a:visited {color: #1d4ed8 !important;}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 if run_button:
     st.info("Running the R PCA workflow...")
@@ -167,22 +143,32 @@ if run_button:
 map_path = RESULTS_DIR / f"energy_pca_map_{year}.png"
 loadings_csv_path = RESULTS_DIR / f"energy_pca_loadings_{year}.csv"
 loadings_html_path = RESULTS_DIR / f"energy_pca_loadings_{year}.html"
+explained_variance_csv_path = RESULTS_DIR / f"energy_pca_explained_variance_{year}.csv"
 
 if map_path.exists():
-    st.subheader("RGB map")
+
     st.markdown(
         "<div style='border-radius: 16px; padding: 14px; background: #ffffff; box-shadow: 0 16px 40px rgba(15, 50, 80, 0.06);'>",
         unsafe_allow_html=True,
     )
-    st.image(str(map_path), use_container_width=True)
-    st.markdown("*Map countries are colored by the first three principal components scaled to red, green, and blue.*")
-    map_bytes = map_path.read_bytes()
-    st.download_button(
-        "Download map PNG",
-        data=map_bytes,
-        file_name=f"energy_pca_map_{year}.png",
-        mime="image/png",
-    )
+    col1, col2 = st.columns([3, 1])
+    with col1:
+        st.image(str(map_path), use_container_width=True)
+        st.markdown("*Map countries are colored by the first three principal components scaled to red, green, and blue.*")
+    with col2:
+        st.markdown("**Selected PCA variables**")
+        if len(selected_variables) > 0:
+            for var in selected_variables:
+                st.markdown(f"- {var.replace('_', ' ').title()}")
+        else:
+            st.markdown("- No variables selected")
+        map_bytes = map_path.read_bytes()
+        st.download_button(
+            "Download map PNG",
+            data=map_bytes,
+            file_name=f"energy_pca_map_{year}.png",
+            mime="image/png",
+        )
     st.markdown("</div>", unsafe_allow_html=True)
 else:
     st.warning("Map image not found yet.")
@@ -190,6 +176,14 @@ else:
 if loadings_csv_path.exists():
     st.subheader("3D PCA loadings")
     loadings_df = pd.read_csv(loadings_csv_path)
+    explained_variance = None
+    if explained_variance_csv_path.exists():
+        explained_df = pd.read_csv(explained_variance_csv_path)
+        explained_variance = {
+            "PC1": explained_df.loc[0, "PC1"],
+            "PC2": explained_df.loc[0, "PC2"],
+            "PC3": explained_df.loc[0, "PC3"],
+        }
     if go is not None:
         def normalize_to_255(series):
             minv = series.min()
@@ -287,13 +281,21 @@ if loadings_csv_path.exists():
                 )
             ]
         )
+        x_label = "PC1"
+        y_label = "PC2"
+        z_label = "PC3"
+        if explained_variance is not None:
+            x_label = f"PC1 ({explained_variance['PC1']:.1%})"
+            y_label = f"PC2 ({explained_variance['PC2']:.1%})"
+            z_label = f"PC3 ({explained_variance['PC3']:.1%})"
+
         fig.update_layout(
             title="3D PCA loadings",
             title_font=dict(size=22, family="Arial"),
             scene=dict(
-                xaxis=dict(title=dict(text="PC1", font=dict(color="red", size=14)), tickfont=dict(color="red")),
-                yaxis=dict(title=dict(text="PC2", font=dict(color="green", size=14)), tickfont=dict(color="green")),
-                zaxis=dict(title=dict(text="PC3", font=dict(color="blue", size=14)), tickfont=dict(color="blue")),
+                xaxis=dict(title=dict(text=x_label, font=dict(color="red", size=14)), tickfont=dict(color="red")),
+                yaxis=dict(title=dict(text=y_label, font=dict(color="green", size=14)), tickfont=dict(color="green")),
+                zaxis=dict(title=dict(text=z_label, font=dict(color="blue", size=14)), tickfont=dict(color="blue")),
                 xaxis_tickfont=dict(color="#444444"),
                 yaxis_tickfont=dict(color="#444444"),
                 zaxis_tickfont=dict(color="#444444"),

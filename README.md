@@ -1,46 +1,60 @@
 # EnvMap
 
-This project builds a simple RGB map from the Our World in Data energy dataset by:
+EnvMap creates an RGB world map using the Our World in Data energy dataset and a principal component analysis (PCA) on selected energy indicators.
 
-1. downloading the OWID energy CSV,
-2. selecting a year of energy consumption data per country,
-3. standardizing the energy variables,
-4. running a PCA,
-5. converting the first three principal components into RGB values,
-6. writing a color table and a map image for visualization.
+## What this project does
 
-## Data source
+1. downloads the OWID energy dataset from GitHub,
+2. filters country energy indicators for a selected year,
+3. imputes missing values with medians,
+4. standardizes selected variables,
+5. fits a PCA model,
+6. takes the first three principal components (PC1, PC2, PC3),
+7. scales them to red, green, and blue channels,
+8. builds an RGB world map, and
+9. exports a 3D loadings plot showing how variables contribute to each principal component.
 
-This project downloads the public OWID energy dataset from the official GitHub repository:
+## Data sources
+
+This project uses the OWID energy dataset from the public GitHub repository:
 
 - https://github.com/owid/energy-data
 
-The CSV file is fetched directly from GitHub raw content:
+The CSV is fetched directly from raw GitHub content:
 
 - https://raw.githubusercontent.com/owid/energy-data/master/owid-energy-data.csv
 
-The dataset is maintained by Our World in Data, which publishes the energy research portal here:
+The project also uses country shape data from the R `maps` package.
 
-- https://ourworldindata.org/energy
+## PCA to RGB explained
 
-Country boundary data for the map is drawn from the R `maps` package.
+The PCA step transforms the selected energy variables into a new coordinate system where:
 
-## What the script does
+- `PC1` explains the largest share of variance,
+- `PC2` explains the second-largest share,
+- `PC3` explains the third-largest share.
 
-The R script in [scripts/energy_pca_map.R](scripts/energy_pca_map.R) will:
+Those first three principal components are each rescaled to the range 0–255 and assigned to the RGB channels:
 
-- fetch the OWID energy dataset,
-- choose a target year (default: 2022),
-- use a broad set of numeric OWID energy indicators for the PCA,
-- let you choose a custom subset of variables (minimum 3) from the command line or interactively,
-- scale the values,
-- fit a PCA model,
-- transform the first three principal components into RGB color codes,
-- export a CSV with country-level colors, a PNG map, and an interactive 3D loading plot.
+- red = PC1,
+- green = PC2,
+- blue = PC3.
+
+That means each country receives a color based on how its energy indicators load onto the first three principal components. Similar color hues imply similar PCA signatures across the chosen variables.
+
+## Reading the loadings
+
+The loadings table and 3D loadings plot show how the original energy variables relate to the principal components.
+
+- Variables with a strong positive loading on `PC1` contribute strongly to the red channel.
+- Variables with a strong positive loading on `PC2` contribute strongly to the green channel.
+- Variables with a strong positive loading on `PC3` contribute strongly to the blue channel.
+
+If a variable has a large positive or negative loading, it is strongly associated with that component. The plot also displays the percent of variance explained by each component in the axis labels.
 
 ## Requirements
 
-You need an R installation with the following packages available:
+You need R installed and the following packages available:
 
 - readr
 - dplyr
@@ -49,62 +63,69 @@ You need an R installation with the following packages available:
 - scales
 - ggplot2
 - maps
+- gridExtra
 
-The script will install missing packages automatically when it is run.
+The R script will install any missing packages automatically when it runs.
 
 ## Usage
 
 ### Command-line workflow
 
-From the project root, run:
+Run the R analysis from the project root:
 
 ```bash
 Rscript scripts/energy_pca_map.R 2022
 ```
 
-You can also choose a different year:
+Use a different year:
 
 ```bash
 Rscript scripts/energy_pca_map.R 2021
 ```
 
-To select a custom subset of variables for the PCA, pass them as a comma-separated list after the output folder:
+Select a custom subset of variables by passing them as a comma-separated list:
 
 ```bash
 Rscript scripts/energy_pca_map.R 2022 results coal_consumption,oil_consumption,gas_consumption
 ```
 
+The script also supports interactive variable selection when run from an R console.
+
 ### Streamlit interface
 
-A browser-based Streamlit app is also available:
+Start the browser app with:
 
 ```bash
 streamlit run streamlit_app.py
 ```
 
-The Streamlit app lets you:
+The Streamlit app allows you to:
 
 - choose a year,
-- select the variables to be included in the PCA,
-- run the R analysis,
-- view the RGB map and the 3D PCA loadings in the browser.
-
-You can also choose the variables that enter the PCA explicitly. For example:
-
-```bash
-Rscript scripts/energy_pca_map.R 2022 results coal_consumption oil_consumption solar_consumption
-```
-
-If you run the script interactively in an R console, it will prompt you to select variables from a numbered list. At least 3 variables are required.
+- select PCA variables from grouped categories,
+- run the R backend,
+- view the generated map,
+- download the PNG map,
+- view and download the interactive 3D loadings plot.
 
 ## Outputs
 
-The script writes files into a results directory:
+The analysis writes files to the `results/` folder:
 
-- results/energy_pca_colors_YYYY.csv
-- results/energy_pca_map_YYYY.png
-- results/owid-energy-data.csv
+- `results/energy_pca_colors_YYYY.csv` — country-level RGB color table,
+- `results/energy_pca_map_YYYY.png` — generated map image with selected PCA variables shown,
+- `results/energy_pca_loadings_YYYY.csv` — PCA loadings used for the 3D plot,
+- `results/energy_pca_loadings_YYYY.html` — interactive Plotly loading plot for offline viewing,
+- `results/energy_pca_explained_variance_YYYY.csv` — percent variance explained by PC1, PC2, and PC3,
+- `results/owid-energy-data.csv` — cached OWID energy dataset.
+
+## How to interpret the results
+
+- The map color of each country is driven by its PCA score on PC1, PC2, and PC3.
+- Bright red means a strong PC1 signature, bright green means a strong PC2 signature, and bright blue means a strong PC3 signature.
+- Mixed colors indicate a country has contributions from multiple components.
+- The 3D loadings plot explains which original variables are most important for each component.
 
 ## Notes
 
-The PCA color mapping is a simple exploratory visualization. It is meant as a starting point for building more advanced geographical and statistical views of the energy dataset.
+This is an exploratory visualization. The RGB map is intended to show broad structure in the energy dataset, not a precise measure of a single indicator.

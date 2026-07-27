@@ -9,6 +9,7 @@ suppressPackageStartupMessages({
   if (!requireNamespace("ggplot2", quietly = TRUE)) install.packages("ggplot2", repos = "https://cloud.r-project.org")
   if (!requireNamespace("maps", quietly = TRUE)) install.packages("maps", repos = "https://cloud.r-project.org")
   if (!requireNamespace("plotly", quietly = TRUE)) install.packages("plotly", repos = "https://cloud.r-project.org")
+  if (!requireNamespace("gridExtra", quietly = TRUE)) install.packages("gridExtra", repos = "https://cloud.r-project.org")
 
   library(readr)
   library(dplyr)
@@ -18,6 +19,7 @@ suppressPackageStartupMessages({
   library(ggplot2)
   library(maps)
   library(plotly)
+  library(gridExtra)
 })
 
 load_energy_data <- function(output_dir = "results") {
@@ -174,6 +176,12 @@ run_energy_pca_analysis <- function(target_year = 2022, output_dir = "results", 
       )
     )
 
+  explained_variance <- tibble::tibble(
+    PC1 = (pca_model$sdev[1]^2) / sum(pca_model$sdev^2),
+    PC2 = (pca_model$sdev[2]^2) / sum(pca_model$sdev^2),
+    PC3 = (pca_model$sdev[3]^2) / sum(pca_model$sdev^2)
+  )
+
   if (create_plots) {
     loading_plot_path <- file.path(output_dir, paste0("energy_pca_loadings_", target_year, ".csv"))
     loading_export <- loadings %>%
@@ -187,6 +195,10 @@ run_energy_pca_analysis <- function(target_year = 2022, output_dir = "results", 
       )
     write_csv(loading_export, loading_plot_path)
     message("Saved 3D PCA loadings data to: ", loading_plot_path)
+
+    explained_variance_path <- file.path(output_dir, paste0("energy_pca_explained_variance_", target_year, ".csv"))
+    write_csv(explained_variance, explained_variance_path)
+    message("Saved explained variance summary to: ", explained_variance_path)
   }
 
   name_lookup <- tibble::tribble(
@@ -239,11 +251,27 @@ run_energy_pca_analysis <- function(target_year = 2022, output_dir = "results", 
       ) +
       scale_fill_identity() +
       labs(
-        title = paste("PCA-based RGB map for", target_year),
+        title = paste("Energy use indicator: a PCA based map for", target_year),
         subtitle = "First three principal components converted to red, green and blue",
         caption = "Gray countries indicate missing data or unavailable ISO match."
       )
-    ggsave(map_path, map_plot, width = 14, height = 8, dpi = 220)
+
+    selected_table <- data.frame(Variable = str_replace_all(selected, "_", " "), stringsAsFactors = FALSE)
+    table_theme <- gridExtra::ttheme_minimal(
+      core = list(fg_params = list(fontsize = 10, col = "#1f3550")),
+      colhead = list(fg_params = list(fontsize = 11, fontface = "bold", col = "#1f3550")),
+      rowhead = NULL
+    )
+    table_grob <- gridExtra::tableGrob(selected_table, rows = NULL, theme = table_theme)
+
+    full_plot <- arrangeGrob(
+      map_plot,
+      table_grob,
+      ncol = 1,
+      heights = c(0.78, 0.22)
+    )
+
+    ggsave(map_path, full_plot, width = 14, height = 10, dpi = 220)
     message("Saved PCA map plot to: ", map_path)
   }
 
