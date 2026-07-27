@@ -131,21 +131,48 @@ if loadings_csv_path.exists():
         y_min, y_max = loadings_df["PC2"].min(), loadings_df["PC2"].max()
         z_min, z_max = loadings_df["PC3"].min(), loadings_df["PC3"].max()
 
-        def gradient_plane(x_vals, y_vals, z_const, color_fn):
+        def gradient_plane_xy(x_vals, y_vals, z_const):
             xx, yy = np.meshgrid(x_vals, y_vals)
-            colors = [color_fn(x, y) for x, y in zip(xx.ravel(), yy.ravel())]
+            colors = [red_green(x, y) for x, y in zip(xx.ravel(), yy.ravel())]
             return go.Scatter3d(
                 x=xx.ravel(),
                 y=yy.ravel(),
                 z=np.full(xx.size, z_const),
                 mode="markers",
-                marker=dict(size=2, color=colors, opacity=0.18),
+                marker=dict(size=4, color=colors, opacity=0.28),
                 hoverinfo="skip",
+                showlegend=False,
             )
 
-        x_grid = np.linspace(x_min, x_max, 18)
-        y_grid = np.linspace(y_min, y_max, 18)
-        z_grid = np.linspace(z_min, z_max, 18)
+        def gradient_plane_xz(x_vals, z_vals, y_const):
+            xx, zz = np.meshgrid(x_vals, z_vals)
+            colors = [red_blue(x, z) for x, z in zip(xx.ravel(), zz.ravel())]
+            return go.Scatter3d(
+                x=xx.ravel(),
+                y=np.full(xx.size, y_const),
+                z=zz.ravel(),
+                mode="markers",
+                marker=dict(size=4, color=colors, opacity=0.28),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+
+        def gradient_plane_yz(y_vals, z_vals, x_const):
+            yy, zz = np.meshgrid(y_vals, z_vals)
+            colors = [green_blue(y, z) for y, z in zip(yy.ravel(), zz.ravel())]
+            return go.Scatter3d(
+                x=np.full(yy.size, x_const),
+                y=yy.ravel(),
+                z=zz.ravel(),
+                mode="markers",
+                marker=dict(size=4, color=colors, opacity=0.28),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+
+        x_grid = np.linspace(x_min, x_max, 28)
+        y_grid = np.linspace(y_min, y_max, 28)
+        z_grid = np.linspace(z_min, z_max, 28)
 
         def red_green(x, y):
             r = int(((x - x_min) / max(x_max - x_min, 1)) * 255)
@@ -162,9 +189,9 @@ if loadings_csv_path.exists():
             b = int(((z - z_min) / max(z_max - z_min, 1)) * 255)
             return f"rgb(0,{g},{b})"
 
-        plane_xy = gradient_plane(x_grid, y_grid, 0.0, red_green)
-        plane_xz = gradient_plane(x_grid, z_grid, 0.0, red_blue)
-        plane_yz = gradient_plane(y_grid, z_grid, 0.0, green_blue)
+        plane_xy = gradient_plane_xy(x_grid, y_grid, z_min)
+        plane_xz = gradient_plane_xz(x_grid, z_grid, y_min)
+        plane_yz = gradient_plane_yz(y_grid, z_grid, x_min)
 
         fig = go.Figure(
             data=[
@@ -185,7 +212,11 @@ if loadings_csv_path.exists():
         )
         fig.update_layout(
             title="3D PCA loadings",
-            scene=dict(xaxis_title="PC1", yaxis_title="PC2", zaxis_title="PC3"),
+            scene=dict(
+                xaxis=dict(title=dict(text="PC1", font=dict(color="red")), tickfont=dict(color="red")),
+                yaxis=dict(title=dict(text="PC2", font=dict(color="green")), tickfont=dict(color="green")),
+                zaxis=dict(title=dict(text="PC3", font=dict(color="blue")), tickfont=dict(color="blue")),
+            ),
             margin=dict(l=0, r=0, b=0, t=40),
             showlegend=False,
         )
