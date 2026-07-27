@@ -175,33 +175,18 @@ run_energy_pca_analysis <- function(target_year = 2022, output_dir = "results", 
     )
 
   if (create_plots) {
-    loading_plot_path <- file.path(output_dir, paste0("energy_pca_loadings_", target_year, ".html"))
-    loading_plot_3d <- plot_ly(
-      loadings,
-      x = ~PC1,
-      y = ~PC2,
-      z = ~PC3,
-      type = "scatter3d",
-      mode = "markers+text",
-      text = ~paste(variable_label, " (", toupper(substr(color_channel, 1, 1)), ")"),
-      textposition = "top center",
-      marker = list(size = 5),
-      color = ~color_channel,
-      colors = c("red" = "#d62728", "green" = "#2ca02c", "blue" = "#1f77b4"),
-      hovertemplate = paste0("<b>%{text}</b><br>PC1: %{x}<br>PC2: %{y}<br>PC3: %{z}<extra></extra>")
-    ) %>%
-      layout(
-        title = paste("3D PCA loadings for", target_year),
-        showlegend = TRUE,
-        legend = list(title = list(text = "PC color")),
-        scene = list(
-          xaxis = list(title = "PC1"),
-          yaxis = list(title = "PC2"),
-          zaxis = list(title = "PC3")
+    loading_plot_path <- file.path(output_dir, paste0("energy_pca_loadings_", target_year, ".csv"))
+    loading_export <- loadings %>%
+      select(variable_label, PC1, PC2, PC3, color_channel) %>%
+      mutate(
+        color = case_when(
+          color_channel == "red" ~ "#d62728",
+          color_channel == "green" ~ "#2ca02c",
+          TRUE ~ "#1f77b4"
         )
       )
-    htmlwidgets::saveWidget(loading_plot_3d, file = loading_plot_path, selfcontained = FALSE, libdir = file.path(output_dir, "plotly-lib"))
-    message("Saved 3D PCA loadings plot to: ", loading_plot_path)
+    write_csv(loading_export, loading_plot_path)
+    message("Saved 3D PCA loadings data to: ", loading_plot_path)
   }
 
   name_lookup <- tibble::tribble(

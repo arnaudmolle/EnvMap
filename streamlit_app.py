@@ -4,12 +4,19 @@ import sys
 import tempfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import streamlit as st
+
+try:
+    import plotly.graph_objects as go
+except ImportError:
+    go = None
 
 ROOT = Path(__file__).resolve().parent
 RESULTS_DIR = ROOT / "results"
 SCRIPT_PATH = ROOT / "scripts" / "energy_pca_map.R"
+PLOT_LOADINGS_SCRIPT = ROOT / "scripts" / "plot_loadings.py"
 
 
 def group_variables(variables):
@@ -38,6 +45,10 @@ st.write("Select variables from the OWID energy dataset, run a PCA, and visualiz
 
 if not SCRIPT_PATH.exists():
     st.error("The R script was not found.")
+    st.stop()
+
+if not PLOT_LOADINGS_SCRIPT.exists():
+    st.error("The Plotly loading script was not found.")
     st.stop()
 
 if not RESULTS_DIR.exists():
@@ -90,7 +101,8 @@ if run_button:
     st.success("PCA completed.")
 
 map_path = RESULTS_DIR / f"energy_pca_map_{year}.png"
-loadings_path = RESULTS_DIR / f"energy_pca_loadings_{year}.html"
+loadings_csv_path = RESULTS_DIR / f"energy_pca_loadings_{year}.csv"
+loadings_html_path = RESULTS_DIR / f"energy_pca_loadings_{year}.html"
 
 if map_path.exists():
     st.subheader("RGB map")
@@ -98,8 +110,87 @@ if map_path.exists():
 else:
     st.warning("Map image not found yet.")
 
-if loadings_path.exists():
+if loadings_csv_path.exists():
     st.subheader("3D PCA loadings")
-    st.components.v1.html(loadings_path.read_text(encoding="utf-8"), height=700, scrolling=True)
+    loadings_df = pd.read_csv(loadings_csv_path)
+    if go is not None:
+        def normalize_to_255(series):
+            minv = series.min()
+            maxv = series.max()
+            if maxv == minv:
+                return np.full(series.shape, 128, dtype=int)
+            scaled = (series - minv) / (maxv - minv)
+            return np.round(scaled * 255).astype(int)
+
+        r_vals = normalize_to_255(loadings_df["PC1"])
+        g_vals = normalize_to_255(loadings_df["PC2"])
+        b_vals = normalize_to_255(loadings_df["PC3"])
+        point_colors = [f"rgb({r},{g},{b})" for r, g, b in zip(r_vals, g_vals, b_vals)]
+
+        x_min, x_max = loadings_df["PC1"].min(), loadings_df["PC1"].max()
+        y_min, y_max = loadings_df["PC2"].min(), loadings_df["PC2"].max()
+        z_min, z_max = loadings_df["PC3"].min(), loadings_df["PC3"].max()
+
+        def gradient_plane(x_vals, y_vals, z_const, color_fn):
+            xx, yy = np.meshgrid(x_vals, y_vals)
+            colors = [color_fn(x, y) for x, y in zip(xx.ravel(), yy.ravel())]
+            return go.Scatter3d(
+                x=xx.ravel(),
+                y=yy.ravel(),
+                z=np.full(xx.size, z_const),
+                mode="markers",
+                marker=dict(size=2, color=colors, opacity=0.18),
+                hoverinfo="skip",
+            )
+
+        x_grid = np.linspace(x_min, x_max, 18)
+        y_grid = np.linspace(y_min, y_max, 18)
+        z_grid = np.linspace(z_min, z_max, 18)
+
+        def red_green(x, y):
+            r = int(((x - x_min) / max(x_max - x_min, 1)) * 255)
+            g = int(((y - y_min) / max(y_max - y_min, 1)) * 255)
+            return f"rgb({r},{g},0)"
+
+        def red_blue(x, z):
+            r = int(((x - x_min) / max(x_max - x_min, 1)) * 255)
+            b = int(((z - z_min) / max(z_max - z_min, 1)) * 255)
+            return f"rgb({r},0,{b})"
+
+        def green_blue(y, z):
+            g = int(((y - y_min) / max(y_max - y_min, 1)) * 255)
+            b = int(((z - z_min) / max(z_max - z_min, 1)) * 255)
+            return f"rgb(0,{g},{b})"
+
+        plane_xy = gradient_plane(x_grid, y_grid, 0.0, red_green)
+        plane_xz = gradient_plane(x_grid, z_grid, 0.0, red_blue)
+        plane_yz = gradient_plane(y_grid, z_grid, 0.0, green_blue)
+
+        fig = go.Figure(
+            data=[
+                plane_xy,
+                plane_xz,
+                plane_yz,
+                go.Scatter3d(
+                    x=loadings_df["PC1"],
+                    y=loadings_df["PC2"],
+                    z=loadings_df["PC3"],
+                    mode="markers+text",
+                    text=loadings_df["variable_label"],
+                    textposition="top center",
+                    marker=dict(size=6, color=point_colors, line=dict(width=1, color="#222222")),
+                    hovertemplate="<b>%{text}</b><br>PC1: %{x}<br>PC2: %{y}<br>PC3: %{z}<extra></extra>"
+                )
+            ]
+        )
+        fig.update_layout(
+            title="3D PCA loadings",
+            scene=dict(xaxis_title="PC1", yaxis_title="PC2", zaxis_title="PC3"),
+            margin=dict(l=0, r=0, b=0, t=40),
+            showlegend=False,
+        )
+        st.plotly_chart(fig, width="stretch", height=720)
+    else:
+        st.warning("Plotly is not available in the Python environment.")
 else:
     st.warning("3D loadings output not found yet.")
